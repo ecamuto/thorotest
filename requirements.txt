@@ -1,31 +1,31 @@
-fastapi>=0.162.6
+fastapi>=0.165.0
 uvicorn[standard]>=0.54.0
-sqlalchemy>=2.1.8
+sqlalchemy>=2.1.9
 alembic>=1.20.1
-strawberry-graphql[fastapi]>=0.341.2
+strawberry-graphql[fastapi]>=0.341.3
 graphql-core~=3.3.2       # patched GraphQL.js 16-compatible line
-python-multipart>=0.0.33
+python-multipart>=0.0.34
 aiofiles>=25.1.0
 pytest>=9.2.0
 pytest-cov>=7.1.0
-httpx>=0.28.1
+httpx>=0.29.0
 anyio>=4.16.0              # security floor shared by FastAPI/httpx SDKs
 urllib3>=2.8.0             # security floor used by requests/provider clients
 PyJWT[crypto]>=2.15.1
-passlib>=1.7.4
+passlib>=1.9.5
 argon2-cffi>=25.1.0        # argon2id password hashing backend for passlib
 python-dotenv>=1.2.4
-anthropic>=2.8.0
-openai>=3.50.0             # only used when AI_PROVIDER=openai (OpenAI-compatible / local LLMs)
+anthropic>=2.14.0
+openai>=3.60.0             # only used when AI_PROVIDER=openai (OpenAI-compatible / local LLMs)
 fpdf2>=2.9.0
-pyotp>=2.10.0
+pyotp>=2.12.2
 qrcode[pil]>=8.2
 pillow>=13.0.0             # patched image parser used by QR/PDF/XLSX paths
-certifi>=2026.10.23         # patched CA bundle used by outbound integrations
-pyyaml>=6.0.3
+certifi>=2026.11.20         # patched CA bundle used by outbound integrations
+pyyaml>=6.0.4
 defusedxml>=0.7.1          # entity-expansion-safe XML parsing for untrusted imports
 openpyxl>=3.1.5            # .xlsx test-case imports
-redis>=8.1.0               # shared runtime state and cross-worker coordination
+redis>=8.2.0               # shared runtime state and cross-worker coordination
 prometheus-client>=0.26.0  # low-cardinality production metrics endpoint
 opentelemetry-api>=1.45.2  # security floor shared by FastAPI/Anthropic (CVE-2026-126360)
 # Optional DB drivers — install the one matching your DATABASE_URL
