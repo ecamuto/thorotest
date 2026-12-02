@@ -19,6 +19,11 @@ heading per release, `### <Group>` subsections, `-` bullets.
   the schema, restarts, and health-checks. The workflow pins the VPS host key,
   runs only on published releases (no double deploy from the tag push), and
   keeps application logs out of the public CI output.
+- Stop the release drill failing intermittently with `pg_restore: … the
+  database system is shutting down`. On a fresh volume the postgres image
+  briefly runs a socket-only init server; the drill's socket readiness check
+  could accept it moments before it stopped. Readiness and the dump/restore
+  clients now use TCP, which only the final server listens on.
 
 ## [1.16.0] - 2026-11-16
 
