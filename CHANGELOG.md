@@ -10,6 +10,16 @@ heading per release, `### <Group>` subsections, `-` bullets.
 
 ## [Unreleased]
 
+### Fixed
+- Make the demo deploy workflow work again: it targeted a checkout path that
+  did not exist on the demo VPS, had no SSH secrets configured, and skipped the
+  `python -m backend.bootstrap` step that v1.14 made mandatory, so the demo
+  stayed on v1.10.0. The VPS side is now a root-owned script behind an SSH
+  forced command that dumps the database, builds as the app user, bootstraps
+  the schema, restarts, and health-checks. The workflow pins the VPS host key,
+  runs only on published releases (no double deploy from the tag push), and
+  keeps application logs out of the public CI output.
+
 ## [1.16.0] - 2026-11-16
 
 ### Added

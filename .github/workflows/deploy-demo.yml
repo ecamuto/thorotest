@@ -1,25 +1,29 @@
 name: Deploy demo
 
-# Deploys a release to the demo VPS. Fires when a version tag is pushed or a
-# GitHub release is published; can also be run by hand (workflow_dispatch)
-# against any tag/branch.
+# Deploys a release to the demo VPS when a GitHub release is published; can
+# also be run by hand (workflow_dispatch) for a release tag or `main`.
 #
-# Required repository secrets (see DEPLOY.local.md for VPS-side setup):
-#   DEMO_SSH_HOST   VPS hostname or IP
-#   DEMO_SSH_USER   SSH user owning /opt/thorotest-demo
-#   DEMO_SSH_KEY    private key (ed25519) authorized on the VPS
-#   DEMO_SSH_PORT   optional, defaults to 22
+# The VPS side is a root-owned script behind an SSH forced command (see the
+# header of scripts/deploy-demo.sh): the key below can only trigger a deploy
+# of the ref it sends, never open a shell.
+#
+# Required repository secrets:
+#   DEMO_SSH_HOST         VPS hostname or IP
+#   DEMO_SSH_USER         deploy user (forced-command key)
+#   DEMO_SSH_KEY          private key (ed25519) authorized for that user
+#   DEMO_SSH_KNOWN_HOSTS  pinned host key line(s) for DEMO_SSH_HOST
+#   DEMO_SSH_PORT         optional, defaults to 22
 
 on:
-  push:
-    tags: ['v*.*.*']
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag or branch to deploy (defaults to the triggering ref)'
+        description: 'Release tag (vX.Y.Z) or main; defaults to the triggering ref'
         required: false
+
+permissions: {}
 
 # One deploy at a time; a queued deploy waits instead of clobbering the
 # in-flight one mid-restart.
@@ -31,17 +35,17 @@ jobs:
   deploy:
     name: Deploy to demo VPS
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Set up SSH
         env:
           SSH_KEY: ${{ secrets.DEMO_SSH_KEY }}
-          SSH_HOST: ${{ secrets.DEMO_SSH_HOST }}
-          SSH_PORT: ${{ secrets.DEMO_SSH_PORT || '22' }}
+          KNOWN_HOSTS: ${{ secrets.DEMO_SSH_KNOWN_HOSTS }}
         run: |
-          mkdir -p ~/.ssh
+          install -d -m 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Deploy
         env:
@@ -50,14 +54,8 @@ jobs:
           SSH_PORT: ${{ secrets.DEMO_SSH_PORT || '22' }}
           REF: ${{ github.event.inputs.ref || github.ref_name }}
         run: |
-          # refuse refs with shell metacharacters — REF lands on a remote command line
-          [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "invalid ref: $REF"; exit 1; }
+          # the VPS re-validates, but refuse anything unexpected before connecting
+          [[ "$REF" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|main)$ ]] || { echo "refusing ref: $REF"; exit 1; }
           echo "Deploying ref: $REF"
-          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
-            REF="$REF" 'bash -s' <<'REMOTE'
-          set -euo pipefail
-          cd /opt/thorotest-demo
-          git fetch origin --tags --force
-          git reset --hard "$REF"
-          ./scripts/deploy-demo.sh
-          REMOTE
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" "$REF"
