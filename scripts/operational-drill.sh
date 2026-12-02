@@ -40,10 +40,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# On a fresh volume the postgres image first runs a temporary server for
+# initdb and the init scripts, listening on the Unix socket only, then stops
+# it and starts the real one. A socket check can succeed against that
+# temporary server and a client connecting moments later hits "the database
+# system is shutting down". Probe over TCP, which only the final server
+# listens on, and point every client at TCP too.
 wait_postgres() {
   container="$1"
   for _ in $(seq 1 45); do
-    if docker exec "$container" pg_isready -U thorotest -d thorotest >/dev/null 2>&1; then
+    if docker exec "$container" pg_isready -h 127.0.0.1 -U thorotest -d thorotest >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
@@ -151,7 +157,7 @@ run_image db python -c 'from backend.seed import init_db; init_db()'
 docker run --rm --user 0 -v "${UPLOAD_VOLUME}:/data" "$IMAGE" \
   python -c 'from pathlib import Path; Path("/data/release-drill.txt").write_text("thorotest-v1.16-restore-sentinel\n", encoding="utf-8")'
 
-docker exec "$DB" pg_dump -Fc -U thorotest -d thorotest > "$DUMP_FILE"
+docker exec "$DB" pg_dump -Fc -h 127.0.0.1 -U thorotest -d thorotest > "$DUMP_FILE"
 
 # Upgrade from v1.13 to the current Alembic head, then probe the running image.
 run_image db python -m backend.bootstrap
@@ -160,7 +166,7 @@ probe_app app
 
 # Take a quiesced current backup of both authoritative state stores.
 docker stop "$APP" >/dev/null
-docker exec "$DB" pg_dump -Fc -U thorotest -d thorotest > "$DUMP_FILE"
+docker exec "$DB" pg_dump -Fc -h 127.0.0.1 -U thorotest -d thorotest > "$DUMP_FILE"
 docker run --rm --user 0 \
   -v "${UPLOAD_VOLUME}:/source:ro" \
   -v "${RESTORE_UPLOAD_VOLUME}:/target" \
@@ -177,7 +183,7 @@ docker run -d \
   -v "${RESTORE_PG_VOLUME}:/var/lib/postgresql/data" \
   postgres:16-alpine >/dev/null
 wait_postgres "$RESTORE_DB"
-docker exec -i "$RESTORE_DB" pg_restore -U thorotest -d thorotest < "$DUMP_FILE"
+docker exec -i "$RESTORE_DB" pg_restore -h 127.0.0.1 -U thorotest -d thorotest < "$DUMP_FILE"
 
 start_app "$RESTORE_APP" restored-app restore-db "$RESTORE_UPLOAD_VOLUME"
 probe_app restored-app
